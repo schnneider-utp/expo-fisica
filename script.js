@@ -551,6 +551,58 @@ function relationScene() {
 function simulator() {
   const $ = (id) => document.getElementById(id);
 
+  // Permite escribir manualmente al hacer clic en los valores resaltados.
+  document.querySelectorAll('.editable-value').forEach((value) => {
+    value.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (value.querySelector('input')) return;
+      const idMap = {
+        torqueForceVal:'torqueForce', torqueDistanceVal:'torqueDistance',
+        torqueAngleVal:'torqueAngle', torqueTauVal:'torqueTau',
+        omega0Val:'omega0Input', omegaFVal:'omegaFInput', time0Val:'time0Input',
+        timeFVal:'timeFInput', alphaVal:'alphaInput'
+      };
+      const slider = $(idMap[value.id]);
+      if (!slider) return;
+
+      const oldText = value.textContent;
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.className = 'manual-number';
+      input.value = oldText;
+      input.step = slider.step;
+      input.min = slider.min;
+      input.max = slider.max;
+      value.textContent = '';
+      value.appendChild(input);
+      input.focus(); input.select();
+
+      let committed = false;
+      const commit = () => {
+        if (committed) return;
+        committed = true;
+        let n = Number(input.value.replace(',', '.'));
+        if (!Number.isFinite(n)) n = Number(oldText);
+        const isAngularVelocity = slider.id === 'omega0Input' || slider.id === 'omegaFInput';
+        if (!isAngularVelocity) {
+          n = Math.min(Number(slider.max), Math.max(Number(slider.min), n));
+        }
+        const step = Number(slider.step) || 0.1;
+        n = Math.round(n / step) * step;
+        slider.value = String(n);
+        slider.dispatchEvent(new Event('input', {bubbles:true}));
+        value.textContent = n.toFixed(step < 1 ? 1 : 0);
+      };
+
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); commit(); }
+        if (e.key === 'Escape') { e.preventDefault(); value.textContent = oldText; }
+      });
+      input.addEventListener('blur', commit);
+    });
+  });
+
   document.querySelectorAll('.sim-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
       document.querySelectorAll('.sim-tab').forEach((t) => {
@@ -579,8 +631,14 @@ function simulator() {
 
   function updateTorque() {
     const v=torqueValues();
-    $('forceVal').textContent=v.F.toFixed(0); $('distanceVal').textContent=v.r.toFixed(2);
-    $('angleVal').textContent=v.deg.toFixed(0); $('torqueVal').textContent=v.tau.toFixed(1);
+    const torqueLabels={
+      torqueForceVal:v.F.toFixed(0), torqueDistanceVal:v.r.toFixed(2),
+      torqueAngleVal:v.deg.toFixed(0), torqueTauVal:v.tau.toFixed(1)
+    };
+    Object.entries(torqueLabels).forEach(([id,text])=>{
+      const el=$(id); if(!el || el.querySelector('input')) return;
+      if(el.textContent!==text) el.textContent=text;
+    });
     let result=0, message='', valid=true;
     const theta=v.deg*Math.PI/180, sin=Math.sin(theta);
 
@@ -658,26 +716,109 @@ function simulator() {
   }
 
   let angularSolve='alpha',angularT=0,angularRunning=true;
-  const angularEls={alpha:$('alphaInput'),omega:$('omegaInput'),time:$('timeInput')};
-  function angularValues(){return{alpha:+angularEls.alpha.value,omega:+angularEls.omega.value,time:+angularEls.time.value};}
-  function updateAngularTracks(){Object.values(angularEls).forEach(el=>{const pct=((+el.value-+el.min)/(+el.max-+el.min))*100;el.style.background=`linear-gradient(90deg,#f472b6 0%,#f472b6 ${pct}%,rgba(148,163,184,.2) ${pct}%)`;});}
+  const angularEls={
+    omega0:$('omega0Input'),omegaF:$('omegaFInput'),time0:$('time0Input'),timeF:$('timeFInput'),alpha:$('alphaInput')
+  };
 
-  function updateAngular(){
-    const v=angularValues();let alpha=v.alpha,omega=v.omega,t=v.time,msg='',valid=true;
-    $('alphaVal').textContent=v.alpha.toFixed(1);$('omegaVal').textContent=v.omega.toFixed(1);$('timeVal').textContent=v.time.toFixed(1);
-    if(angularSolve==='alpha'){alpha=v.omega/v.time;if(!Number.isFinite(alpha)||alpha>20){valid=false;msg='α excede el rango máximo de 20 rad/s².';}}
-    if(angularSolve==='omega'){omega=v.alpha*v.time;if(omega>30){valid=false;msg='Δω excede el rango máximo de 30 rad/s.';}}
-    if(angularSolve==='time'){if(v.alpha<=0){valid=false;msg='No existe Δt finito cuando α = 0.';}else{t=v.omega/v.alpha;if(t<.5||t>10){valid=false;msg=`Δt excede el rango permitido: ${t.toFixed(2)} s.`;}}}
-    $('angularResultValue').textContent=angularSolve==='alpha'?`α = ${valid?alpha.toFixed(2):'—'} rad/s²`:angularSolve==='omega'?`Δω = ${valid?omega.toFixed(2):'—'} rad/s`:`Δt = ${valid?t.toFixed(2):'—'} s`;
-    $('angularEquation').textContent=`α = ${omega.toFixed(1)} / ${t.toFixed(1)} = ${valid?alpha.toFixed(2):'—'} rad/s²`;
-    $('angularReadAlpha').textContent=valid?alpha.toFixed(2):'—';$('angularReadOmega').textContent=omega.toFixed(1);$('angularReadTime').textContent=t.toFixed(1);
-    const av=$('angularValidation');av.textContent=msg;av.classList.toggle('ok',valid&&!msg);updateAngularTracks();return{alpha,omega,time:t,valid};
+  function angularValues(){
+    return{
+      omega0:+angularEls.omega0.value, omegaF:+angularEls.omegaF.value,
+      time0:+angularEls.time0.value, timeF:+angularEls.timeF.value, alpha:+angularEls.alpha.value
+    };
   }
 
-  function showAngularFields(){document.querySelectorAll('[data-angular-field]').forEach(el=>el.classList.add('hidden'));const groups={alpha:['omega','time'],omega:['alpha','time'],time:['alpha','omega']};groups[angularSolve].forEach(x=>document.querySelector(`[data-angular-field="${x}"]`)?.classList.remove('hidden'));}
-  document.querySelectorAll('[data-angular-solve]').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('[data-angular-solve]').forEach(b=>b.classList.remove('active'));btn.classList.add('active');angularSolve=btn.dataset.angularSolve;showAngularFields();angularT=0;angularRunning=true;updateAngular();}));
+  function updateAngularTracks(){
+    Object.values(angularEls).forEach(el=>{
+      const pct=((+el.value-+el.min)/(+el.max-+el.min))*100;
+      el.style.background=`linear-gradient(90deg,#f472b6 0%,#f472b6 ${pct}%,rgba(148,163,184,.2) ${pct}%)`;
+    });
+  }
+
+  function updateEditableLabels(){
+    const v=angularValues();
+    const labels={
+      omega0Val:v.omega0.toFixed(1),
+      omegaFVal:v.omegaF.toFixed(1),
+      time0Val:v.time0.toFixed(1),
+      timeFVal:v.timeF.toFixed(1),
+      alphaVal:v.alpha.toFixed(1)
+    };
+
+    Object.entries(labels).forEach(([id,text])=>{
+      const el=$(id);
+      if (!el || el.querySelector('input')) return;
+      if (el.textContent !== text) el.textContent=text;
+    });
+  }
+
+  function updateAngular(){
+    const v=angularValues();let omega0=v.omega0,omegaF=v.omegaF,time0=v.time0,timeF=v.timeF,alpha=v.alpha;
+    let deltaOmega=omegaF-omega0,deltaTime=timeF-time0,msg='',valid=true;
+
+    if(deltaTime<=0){valid=false;msg='t_f debe ser mayor que t₀.';}
+
+    if(angularSolve==='alpha'){
+      alpha=deltaTime>0?deltaOmega/deltaTime:0;
+      if(valid&&Math.abs(alpha)>20){valid=false;msg=`α excede el rango: ${alpha.toFixed(2)} rad/s² (máximo ±20).`;}
+      $('angularResultValue').textContent=valid?`α = ${alpha.toFixed(2)} rad/s²`:'α sin solución';
+    }
+
+    if(angularSolve==='omega'){
+      omegaF=omega0+alpha*deltaTime;
+      deltaOmega=omegaF-omega0;
+      // ω_f no tiene límite en los ejercicios: puede aceptar cualquier valor real.
+      $('angularResultValue').textContent=valid?`ω_f = ${omegaF.toFixed(2)} rad/s`:'ω_f sin solución';
+    }
+
+    if(angularSolve==='time'){
+      deltaOmega=omegaF-omega0;
+      if(Math.abs(alpha)<0.0001){valid=false;msg='No existe t_f finito cuando α = 0.';}
+      else{
+        timeF=time0+deltaOmega/alpha;deltaTime=timeF-time0;
+        if(valid&&(timeF<0.5||timeF>10)){valid=false;msg=`t_f excede el rango permitido: ${timeF.toFixed(2)} s.`;}
+      }
+      $('angularResultValue').textContent=valid?`t_f = ${timeF.toFixed(2)} s`:'t_f sin solución';
+    }
+
+    $('deltaOmegaRead').textContent=deltaOmega.toFixed(2);
+    $('deltaTimeRead').textContent=deltaTime.toFixed(2);
+    $('deltaOmegaEquation').textContent=deltaOmega.toFixed(2);
+    $('deltaTimeEquation').textContent=deltaTime.toFixed(2);
+
+    $('angularReadOmega0').textContent=omega0.toFixed(1);
+    $('angularReadOmegaF').textContent=omegaF.toFixed(1);
+    $('angularReadAlpha').textContent=valid?alpha.toFixed(2):'—';
+
+    $('angularEquation').textContent=`α = (${omegaF.toFixed(1)} − ${omega0.toFixed(1)}) / (${timeF.toFixed(1)} − ${time0.toFixed(1)}) = ${valid?alpha.toFixed(2):'—'} rad/s²`;
+
+    updateEditableLabels();updateAngularTracks();
+    const av=$('angularValidation');av.textContent=msg;av.classList.toggle('ok',valid&&!msg);
+    return{alpha,omega0,omegaF,time0,timeF,deltaOmega,deltaTime,valid};
+  }
+
+  function showAngularFields(){
+    document.querySelectorAll('[data-angular-field]').forEach(el=>el.classList.add('hidden'));
+    const groups={
+      alpha:['omega0','omegaF','time0','timeF'],
+      omega:['omega0','alpha','time0','timeF'],
+      time:['omega0','omegaF','alpha','time0']
+    };
+    groups[angularSolve].forEach(x=>document.querySelector(`[data-angular-field="${x}"]`)?.classList.remove('hidden'));
+  }
+
+  document.querySelectorAll('[data-angular-solve]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      document.querySelectorAll('[data-angular-solve]').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');angularSolve=btn.dataset.angularSolve;
+      angularT=0;angularRunning=true;showAngularFields();updateAngular();
+    });
+  });
+
   Object.values(angularEls).forEach(el=>el.addEventListener('input',()=>{angularT=0;angularRunning=true;updateAngular();}));
-  $('angularReset').addEventListener('click',()=>{angularEls.alpha.value=2;angularEls.omega.value=8;angularEls.time.value=4;angularT=0;angularRunning=true;updateAngular();});
+  $('angularReset').addEventListener('click',()=>{
+    angularEls.omega0.value=2;angularEls.omegaF.value=10;angularEls.time0.value=0;angularEls.timeF.value=4;angularEls.alpha.value=2;
+    angularT=0;angularRunning=true;updateAngular();
+  });
   $('angularRepeat').addEventListener('click',()=>{angularT=0;angularRunning=true;});
 
   function drawAngularCanvas(){
@@ -685,14 +826,24 @@ function simulator() {
     const rect=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
     if(canvas.width!==Math.round(rect.width*dpr)){canvas.width=Math.round(rect.width*dpr);canvas.height=Math.round(rect.width*460/720*dpr);} 
     const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);const w=rect.width,h=rect.width*460/720;ctx.clearRect(0,0,w,h);drawGrid(ctx,w,h,26);
-    const v=updateAngular();if(angularRunning&&v.valid){angularT=Math.min(v.time,angularT+1/60);if(angularT>=v.time)angularRunning=false;}
-    const progress=v.time>0?Math.min(1,angularT/v.time):0,omegaNow=v.valid?v.alpha*angularT:0,cx=w*.28,cy=h*.52,R=Math.min(w,h)*.27,angle=omegaNow*1.25;
+    const v=updateAngular();
+    if(angularRunning&&v.valid){angularT=Math.min(v.deltaTime,angularT+1/60);if(angularT>=v.deltaTime)angularRunning=false;}
+    const progress=v.deltaTime>0?Math.min(1,angularT/v.deltaTime):0;
+    const omegaReal=v.valid?v.omega0+v.alpha*angularT:0;
+    const omegaVisual=Math.max(-30,Math.min(30,omegaReal));
+    const omegaNow=omegaReal,cx=w*.28,cy=h*.52,R=Math.min(w,h)*.27,angle=omegaVisual*1.25/30*Math.PI/2;
     ctx.save();ctx.fillStyle='rgba(34,211,238,.08)';ctx.strokeStyle=C.cyan;ctx.lineWidth=8;ctx.beginPath();ctx.arc(cx,cy,R,0,TAU);ctx.fill();ctx.stroke();ctx.restore();
     ctx.save();ctx.translate(cx,cy);ctx.rotate(angle);ctx.strokeStyle=C.white;ctx.lineWidth=4;for(let i=0;i<8;i++){const a=i*TAU/8;ctx.beginPath();ctx.moveTo(Math.cos(a)*R*.28,Math.sin(a)*R*.28);ctx.lineTo(Math.cos(a)*R*.82,Math.sin(a)*R*.82);ctx.stroke();}ctx.restore();drawHinge(ctx,cx,cy,6);
     drawArcArrow(ctx,cx,cy,R+24,-.8,1.15,C.magenta,4);label(ctx,`ω = ${omegaNow.toFixed(2)} rad/s`,cx,cy+R+38,C.magenta,14,'center',true);
-    const gx=w*.58,gy=h*.18,gw=w*.34,gh=h*.58,maxW=Math.max(v.omega,1);
+    const gx=w*.58,gy=h*.18,gw=w*.34,gh=h*.58;
+    let minW=Math.min(v.omega0,v.omegaF,0),maxW=Math.max(v.omega0,v.omegaF,0);
+    if(maxW===minW){maxW+=1;minW-=1;}else{const pad=(maxW-minW)*.12;maxW+=pad;minW-=pad;}
     ctx.save();ctx.strokeStyle=C.line;ctx.lineWidth=1.5;ctx.strokeRect(gx,gy,gw,gh);ctx.strokeStyle='rgba(148,163,184,.45)';ctx.beginPath();ctx.moveTo(gx,gy+gh);ctx.lineTo(gx+gw,gy+gh);ctx.moveTo(gx,gy+gh);ctx.lineTo(gx,gy);ctx.stroke();ctx.restore();
-    ctx.save();ctx.strokeStyle=C.magenta;ctx.lineWidth=3;ctx.shadowColor=C.magenta;ctx.shadowBlur=8;ctx.beginPath();ctx.moveTo(gx,gy+gh);ctx.lineTo(gx+gw*progress,gy+gh-gh*(v.valid?(v.alpha*angularT/maxW):0));ctx.stroke();ctx.restore();
+    ctx.save();ctx.strokeStyle=C.magenta;ctx.lineWidth=3;ctx.shadowColor=C.magenta;ctx.shadowBlur=8;ctx.beginPath();
+    const graphOmega=v.omega0+(v.omegaF-v.omega0)*progress;
+    const graphY=(graphOmega-minW)/(maxW-minW);
+    ctx.moveTo(gx,gy+gh-gh*((v.omega0-minW)/(maxW-minW)));
+    ctx.lineTo(gx+gw*progress,gy+gh-gh*graphY);ctx.stroke();ctx.restore();
     label(ctx,'ω',gx-18,gy,C.magenta,11,'center');label(ctx,'t',gx+gw,gy+gh+18,C.muted,11,'right');label(ctx,`α = ${v.alpha.toFixed(2)} rad/s²`,gx+gw/2,gy-18,C.amber,12,'center',true);
   }
 
@@ -701,9 +852,14 @@ function simulator() {
     const rect=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
     if(canvas.width!==Math.round(rect.width*dpr)){canvas.width=Math.round(rect.width*dpr);canvas.height=Math.round(rect.width*160/320*dpr);}
     const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);const w=rect.width,h=rect.width*160/320;ctx.clearRect(0,0,w,h);
-    const v=updateAngular(),pad=26,gx=pad*.8,gy=pad*.45,gw=w-pad*1.4,gh=h-pad*1.5,maxW=Math.max(v.omega,1);
+    const v=updateAngular(),pad=26,gx=pad*.8,gy=pad*.45,gw=w-pad*1.4,gh=h-pad*1.5;
+    let minW=Math.min(v.omega0,v.omegaF,0),maxW=Math.max(v.omega0,v.omegaF,0);
+    if(maxW===minW){maxW+=1;minW-=1;}else{const padW=(maxW-minW)*.12;maxW+=padW;minW-=padW;}
     ctx.strokeStyle='rgba(148,163,184,.45)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx,gy+gh);ctx.lineTo(gx+gw,gy+gh);ctx.stroke();
-    const progress=v.time>0?Math.min(1,angularT/v.time):0;ctx.save();ctx.strokeStyle=C.magenta;ctx.lineWidth=2.5;ctx.shadowColor=C.magenta;ctx.shadowBlur=7;ctx.beginPath();ctx.moveTo(gx,gy+gh);ctx.lineTo(gx+gw*progress,gy+gh-gh*(progress*v.omega/maxW));ctx.stroke();ctx.restore();
+    const progress=v.deltaTime>0?Math.min(1,angularT/v.deltaTime):0;
+    const graphOmega=v.omega0+(v.omegaF-v.omega0)*progress;
+    const graphY=(graphOmega-minW)/(maxW-minW);
+    ctx.save();ctx.strokeStyle=C.magenta;ctx.lineWidth=2.5;ctx.shadowColor=C.magenta;ctx.shadowBlur=7;ctx.beginPath();ctx.moveTo(gx,gy+gh-gh*((v.omega0-minW)/(maxW-minW)));ctx.lineTo(gx+gw*progress,gy+gh-gh*graphY);ctx.stroke();ctx.restore();
     label(ctx,'ω',gx-12,gy,C.magenta,10,'center');label(ctx,'t',gx+gw,gy+gh+14,C.muted,10,'right');
   }
 

@@ -662,6 +662,48 @@ td.mono { color: var(--amber); font-family: var(--mono); }
 .readout-grid.three .ro-value { font-size: 1.05rem; }
 
 /* ============================================================
+   VALORES MANUALES Y ACELERACIÓN POR INTERVALOS
+   ============================================================ */
+.editable-value {
+  cursor: text;
+  border-bottom: 1px dashed currentColor;
+  text-decoration: none;
+  transition: color .16s, border-color .16s;
+}
+.editable-value:hover { color: var(--magenta); border-color: var(--magenta); }
+.manual-number {
+  width: 78px;
+  border: 1px solid rgba(244,114,182,.65);
+  border-radius: 7px;
+  background: #090e18;
+  color: var(--text);
+  font: 600 .92rem var(--mono);
+  text-align: right;
+  padding: 3px 6px;
+  outline: none;
+  box-shadow: 0 0 12px rgba(244,114,182,.15);
+}
+.delta-readout,
+.delta-equation {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  margin: 8px 0;
+  color: var(--muted);
+  font: 600 .75rem var(--mono);
+}
+.delta-readout {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: rgba(148,163,184,.045);
+  padding: 9px 10px;
+}
+.delta-readout b,
+.delta-equation b { color: var(--cyan); }
+.delta-equation { margin-top: 12px; padding: 8px 4px; }
+.angular-readout { grid-template-columns: repeat(3,1fr); }
+
+/* ============================================================
    RESPONSIVE
    ============================================================ */
 @media (max-width: 1100px) {
@@ -676,6 +718,57 @@ td.mono { color: var(--amber); font-family: var(--mono); }
   .sim-layout { grid-template-columns: 1fr; }
   .readout-grid { grid-template-columns: repeat(2, 1fr); }
   .hero { padding-top: 60px; }
+}
+
+/* Responsive real y protección contra desbordes del simulador */
+.sim-layout.compact { grid-template-columns: 270px minmax(0, 1fr) 280px; }
+.control-label { gap: 10px; }
+.cl-name { min-width: 0; text-align: left; }
+.cl-val { flex: none; white-space: nowrap; text-align: right; }
+.delta-readout,
+.delta-equation { min-width: 0; flex-wrap: wrap; }
+.delta-readout span,
+.delta-equation span { white-space: nowrap; }
+.result-card strong { overflow-wrap: anywhere; font-size: clamp(.82rem, 1.25vw, 1.05rem); }
+.live-equation { overflow-wrap: anywhere; }
+.angular-readout .ro-label { white-space: normal; overflow-wrap: anywhere; }
+.angular-readout .ro-value { white-space: nowrap; }
+#angularGraphCanvas,
+#angularSimCanvas,
+#torqueCanvas { max-width: 100%; }
+.graph-wrap canvas { display: block; width: 100%; height: auto; }
+
+@media (max-width: 1100px) {
+  .sim-layout.compact { grid-template-columns: 260px minmax(0, 1fr); }
+  .sim-layout.compact .readout { grid-column: 1 / -1; }
+  .readout-grid.three { grid-template-columns: repeat(3, minmax(0,1fr)); }
+}
+
+@media (max-width: 860px) {
+  .sim-tabs { grid-template-columns: 1fr; }
+  .solve-tabs,
+  .solve-tabs:has([data-angular-solve]) { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .solve-tabs .solve-btn:last-child { grid-column: 1 / -1; }
+  .sim-layout.compact { grid-template-columns: 1fr; }
+  .sim-layout.compact .readout { grid-column: auto; }
+  .panel.controls { order: 1; }
+  .panel.viewport { order: 2; }
+  .panel.readout { order: 3; }
+  .readout-grid.three { grid-template-columns: repeat(3, minmax(0,1fr)); }
+}
+
+@media (max-width: 560px) {
+  .simulator { padding-inline: 12px; }
+  .sim-tab { min-height: 64px; }
+  .solve-tabs,
+  .solve-tabs:has([data-angular-solve]) { grid-template-columns: 1fr; }
+  .solve-tabs .solve-btn:last-child { grid-column: auto; }
+  .readout-grid.three,
+  .angular-readout { grid-template-columns: 1fr; }
+  .control-label { align-items: flex-start; }
+  .cl-name { max-width: 58%; }
+  .delta-readout { align-items: flex-start; flex-direction: column; }
+  .manual-number { width: 68px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
