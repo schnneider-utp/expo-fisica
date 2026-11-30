@@ -703,16 +703,32 @@ function simulator() {
     if(torqueSolve==='force'&&Math.abs(v.r*sin)>0.0001){F=Math.min(v.tau/(v.r*sin),200);} 
     if(torqueSolve==='distance'&&Math.abs(v.F*sin)>0.0001){r=Math.max(.05,Math.min(v.tau/(v.F*sin),2));}
     if(torqueSolve==='angle'&&v.F*v.r>0){deg=Math.asin(Math.min(1,v.tau/(v.F*v.r)))*180/Math.PI;}
-    const theta=deg*Math.PI/180,tauEff=F*r*Math.sin(theta),hx=w*.20,hy=h*.78,base=-Math.PI/2;
-    const len=Math.min(w*.62,h*.50)*(r/2);const ang=base+(torqueSolve==='tau'?Math.sin(performance.now()/900)*.12:theta*.04);
-    drawDoorPanel(ctx,hx,hy,ang,Math.max(150,len),24,{fill:'rgba(34,211,238,.09)',stroke:C.cyan});drawHinge(ctx,hx,hy,9);
-    const px=hx+Math.cos(ang)*len*.88,py=hy+Math.sin(ang)*len*.88;
-    ctx.save();ctx.setLineDash([6,5]);ctx.strokeStyle=C.cyan;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(px,py);ctx.stroke();ctx.restore();
-    const fa=ang+theta;drawArrow(ctx,px,py,px+Math.cos(fa)*(44+F*.22),py+Math.sin(fa)*(44+F*.22),C.amber,3.5,11);
-    label(ctx,`F=${F.toFixed(1)} N`,px+Math.cos(fa)*75,py+Math.sin(fa)*75,C.amber,12,'center',true);
-    label(ctx,`r=${r.toFixed(2)} m`,(hx+px)/2,(hy+py)/2,C.cyan,12,'center',true);
-    drawArcArrow(ctx,hx,hy,42,ang+.08,ang+.08+(tauEff>=0?1.15:-1.15),C.magenta,3);
-    label(ctx,`τ=${tauEff.toFixed(1)} N·m`,w*.5,30,C.magenta,14,'center',true);
+    const theta=deg*Math.PI/180,tauEff=F*r*Math.sin(theta);
+    const S=Math.min(w/720,h/460);
+    const hx=w*.50,hy=h*.82,base=-Math.PI/2;
+    const len=Math.max(170*S,Math.min(w*.46,h*.64)); // puerta grande, centrada
+    const appFrac=Math.max(.05,Math.min(r/2,1));
+    const ang=base+(torqueSolve==='tau'?Math.sin(performance.now()/900)*.12:theta*.04);
+
+    drawDoorPanel(ctx,hx,hy,ang,len,24*S,{fill:'rgba(34,211,238,.09)',stroke:C.cyan});
+    drawHinge(ctx,hx,hy,9*S);
+
+    const px=hx+Math.cos(ang)*len*appFrac;
+    const py=hy+Math.sin(ang)*len*appFrac;
+
+    ctx.save();ctx.setLineDash([7*S,6*S]);ctx.strokeStyle=C.cyan;ctx.lineWidth=2*S;
+    ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(px,py);ctx.stroke();ctx.restore();
+
+    const fa=ang+theta;
+    const forceLen=(44+F*.22)*S;
+    drawArrow(ctx,px,py,px+Math.cos(fa)*forceLen,py+Math.sin(fa)*forceLen,C.amber,3.5*S,11*S);
+
+    label(ctx,`F=${F.toFixed(1)} N`,px+Math.cos(fa)*(forceLen+18*S),py+Math.sin(fa)*(forceLen+18*S),C.amber,12*S,'center',true);
+    label(ctx,`r=${r.toFixed(2)} m`,(hx+px)/2+10*S,(hy+py)/2,C.cyan,12*S,'center',true);
+
+    const arcR=42*S;
+    drawArcArrow(ctx,hx,hy,arcR,ang+.08,ang+.08+(tauEff>=0?1.15:-1.15),C.magenta,3*S);
+    label(ctx,`τ=${tauEff.toFixed(1)} N·m`,w*.5,30*S,C.magenta,14*S,'center',true);
   }
 
   let angularSolve='alpha',angularT=0,angularRunning=true;
